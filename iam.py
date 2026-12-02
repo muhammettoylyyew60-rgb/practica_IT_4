@@ -128,14 +128,33 @@ def effective_permissions(position, roles):
     объединение прав всех ролей должности. roles - содержимое roles.json.
     Пример: effective_permissions("manager", roles) ->
     ["crm.edit", "crm.read", "mail.use", "portal.read"]"""
-    raise NotImplementedError
+   #  raise NotImplementedError
+    permissions = set()
+    for role_name in roles["positions"][position]:
+        permissions.update(roles["roles"][role_name])
+    return sorted(permissions)
  
  
 def write_role_matrix(roles, path="role_matrix.csv"):
     """Задание 3. CSV-матрица: строки - должности (в порядке roles.json),
     столбцы - все права по алфавиту, в ячейке "+" если право есть, иначе пусто.
     Первая строка: position,<право1>,<право2>,..."""
-    raise NotImplementedError
+   #  raise NotImplementedError
+    import csv
+
+    all_permissions = set()
+    for role_permissions in roles["roles"].values():
+        all_permissions.update(role_permissions)
+    columns = sorted(all_permissions)
+
+    with open(path, "w", encoding="utf-8", newline="") as matrix_file:
+        writer = csv.writer(matrix_file)
+        writer.writerow(["position", *columns])
+
+        for position in roles["positions"]:
+            allowed = set(effective_permissions(position, roles))
+            marks = ["+" if permission in allowed else "" for permission in columns]
+            writer.writerow([position, *marks])
  
  
 def create_account(emp, accounts, grants, roles, policy):
@@ -147,7 +166,24 @@ def create_account(emp, accounts, grants, roles, policy):
     4) добавить в grants по строке на каждое право из effective_permissions();
     5) log_action("create", login, "<ФИО>, <должность>").
     Возвращает (login, password). Пароль никуда не записывается."""
-    raise NotImplementedError
+   #  raise NotImplementedError
+    existing = {account["login"] for account in accounts}
+    login = make_login(emp["fullname"], existing)
+    password = generate_password(policy)
+
+    accounts.append({
+        "login": login,
+        "emp_id": emp["emp_id"],
+        "created": today().isoformat(),
+        "last_login": "",
+        "disabled_at": "",
+    })
+
+    for permission in effective_permissions(emp["position"], roles):
+        grants.append({"login": login, "permission": permission})
+
+    log_action("create", login, f"{emp['fullname']}, {emp['position']}")
+    return login, password
  
  
 if __name__ == "__main__":
